@@ -1,13 +1,32 @@
 # 共用参数定义
 
-> 状态：占位，待补充。模拟与固件使用同一套参数含义与单位。
+> 状态：v0 参数表（2026-12）。数值待 MVP 实测后填写；`mapping-spec.md` / `lookup-format.md` 中的示例值不是硬性要求。
 
-待补充内容：
+## 符号与单位
 
-- 转速 / 往复频率（Hz 或 RPM）
-- 每转 / 每周期切片数
-- LED 数量与间距
-- 亮度量化级数
-- 眼睛积分时间 / 曝光窗口
-- gamma 曲线与线性空间约定
-- 目标刷新率（≥ 60 Hz，目标 90 Hz 以上）
+| 符号 | 含义 | 单位 | v0 取值 |
+| --- | --- | --- | --- |
+| `Nθ` | 每转切片数 | count | TBD（示例 240） |
+| `Nz` | 轴向每周期切片数 | count | TBD |
+| `Ncol` | 每切片列数 | count | 1（MVP） |
+| `Nled` | 每列 LED 数 | count | TBD（示例 64） |
+| `R` | 圆柱半径 | mm | TBD |
+| `H` | 圆柱高度 | mm | TBD |
+| `f_period` | 周期频率（旋转 = 转速，轴向 = 往复频率） | Hz | TBD（目标 60–90） |
+| `Δt` | 单切片时间预算 | µs | `1e6 / (f_period * Nslice)` |
+| `zero_offset` | 零位偏移 | slices | 0 |
+| `direction` | 物理转向 | +1 / -1 | +1 |
+| `bits` | 每通道量化位宽 | bit | 8 |
+| `channels` | 通道数 | 1 / 3 | 1（MVP） |
+| `τ_eye` | 眼睛积分时间 | s | ~1/60 |
+| `γ` | gamma 曲线 | — | TBD |
+
+> `Nslice` 是索引轴上的切片数：旋转分支取 `Nθ`，轴向分支取 `Nz`。
+
+## 约束
+
+- 整卷刷新率 `f_period` ≥ 60 Hz（目标 90 Hz 以上）。
+- 单切片预算 `Δt = 1e6 / (f_period * Nslice)` µs，必须覆盖定位、采样、灯控的总耗时。
+- 查表大小 = `header + Nslice * Ncol * Nled * channels * bytes_per_sample`，需适配目标单片机的 RAM / Flash。
+- `τ_eye` 用于模拟累积窗口；MVP 默认取一个完整周期。
+- 数值定稿后，`mapping-spec.md`、`lookup-format.md` 与本表必须同步更新。
