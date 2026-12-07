@@ -1,0 +1,55 @@
+# ---- Unity (projects live under */sim/) ----
+**/[Ll]ibrary/
+**/[Tt]emp/
+**/[Oo]bj/
+**/[Bb]uild/
+**/[Bb]uilds/
+**/[Ll]ogs/
+**/[Uu]ser[Ss]ettings/
+**/[Mm]emory[Cc]aptures/
+**/[Rr]ecordings/
+**/[Ee]xported[Oo]bj/
+
+# Unity crash logs
+**/sysinfo.txt
+**/crashlytics-build.properties
+
+# IMPORTANT: do NOT ignore .meta files. Unity requires them.
+# *.meta
+
+# ---- IDE / generated project files ----
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+.vs/
+.idea/
+.vscode/
+.gradle/
+*.code-workspace
+*.tmp
+*.bak
+
+# ---- OS ----
+.DS_Store
+Thumbs.db
+
+# ---- Unity build outputs ----
+*.apk
+*.aab
+*.unitypackage
+*.app
+
+# ---- Hardware / firmware build artifacts ----
+**/firmware/build/
+**/firmware/.pio/
+**/firmware/obj/
