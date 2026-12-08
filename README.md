@@ -13,22 +13,24 @@
 - 工程名 `POVLab` 只承诺“视觉暂留”这一原理，不限定实现方式。
 - 具体实现方式（旋转扫描、轴向平移/往复扫描等）各自独立成目录，互不干扰。
 - **渐进目标**：第一阶段先做**圆柱面 POV**（2D 曲面），验证映射与时序；第三阶段再扫掠成真正的**体积**（3D 体素）。
-- 当前仓库处于**脚手架 / 规划阶段**：`rotational/sim/` 的 Unity 工程尚未创建。
+- 当前仓库处于**脚手架 / 规划阶段**：`rotational/sim/` 的团结引擎工程骨架已建（`ProjectVersion.txt`），尚未首次打开生成。
+
+> 说明：本项目原计划使用 Unity 6.3 LTS；Unity 6 及后续版本已不再向中国大陆 / 香港 / 澳门提供，因此改用**团结引擎 1.11.2**（基于 Unity 2022.3 LTS）。
 
 | 目录 | 内容 | 状态 |
 | --- | --- | --- |
-| `rotational/` | 旋转扫描方案 | 规划中：`sim` MVP 待创建 |
+| `rotational/` | 旋转扫描方案 | 骨架已建：`sim` MVP 待实现 |
 | `axial/` | 轴向平移/往复扫描方案（Voxon 式） | 占位，未开始 |
-| `shared/` | 实现无关的共用约定 | v0 草案已建（`pov-principle` 待补） |
+| `shared/` | 实现无关的共用约定 | v0 草案已建 |
 | `docs/` | 项目文档、路线图 | 占位 |
 
-> **Unity Hub 打开的是 `rotational/sim/`（相对仓库根目录），不是仓库根目录。**
+> **团结 Hub 打开的是 `rotational/sim/`（相对仓库根目录），不是仓库根目录。**
 
 ---
 
 ## 2. 仓库现状与范围
 
-- 当前只有目录骨架、v0 草案 / 占位文档和本 README；**没有可运行的 Unity 工程，也没有代码**。
+- 当前只有目录骨架、v0 草案 / 占位文档和本 README；**没有可运行的团结引擎工程，也没有代码**。
 - README 中的勾选项是**目标**，不是已完成事项。
 - 本工程研究的是**扫掠体积显示**，不涉及全息、光场等其他体积显示技术。
 
@@ -36,26 +38,27 @@
 
 ## 3. 环境要求与快速开始
 
-- **Unity 6.3 LTS**（`6000.3.x`）
+- **团结引擎 1.11.2**（编辑器版本 `2022.3.62t19`，基于 Unity 2022.3 LTS）
+- 团结引擎是 Unity 中国版，API 基线为 Unity 2022.3 LTS；Unity 6 专属 API / 功能不可用，但本工程 MVP 不依赖它们
 - Git；大二进制资源（模型、纹理、固件产物）建议使用 Git LFS
-- 操作系统不限；Unity 工程需在**大小写敏感**的文件系统上保持 `Assets/`、`Packages/`、`ProjectSettings/` 的原始大小写
+- 操作系统不限；团结引擎工程需在**大小写敏感**的文件系统上保持 `Assets/`、`Packages/`、`ProjectSettings/` 的原始大小写
 
 ```bash
 git clone <仓库地址>
 ```
 
-1. 打开 Unity Hub → **Add project from disk**；
+1. 打开团结 Hub → **Add project from disk**（或直接运行 `Tuanjie.exe` 选择本目录）；
 2. 选择仓库下的 `rotational/sim/`；
 3. 工程创建后，打开 `Assets/scenes/` 下的主场景。
 
-> 目前 `rotational/sim/` 只有占位目录，上述步骤在 Unity 工程创建后生效。
+> 目前 `rotational/sim/` 已写入工程骨架（`ProjectVersion.txt`），但本机尚未安装团结引擎；首次打开时 Tuanjie 会生成其余设置与 `Packages/manifest.json`。
 
 ### 技术选型说明
 
-- **引擎**：Unity —— 实时交互、可调参、可拖拽视角，适合做硬件预演。
-- **不采用 Blender**：其交互调参与参数化预演不如 Unity 方便；这不是因为 Blender 只能离线渲染（EEVEE 也能实时预览）。
+- **引擎**：团结引擎（Unity 中国版，基于 Unity 2022.3 LTS）—— 实时交互、可调参、可拖拽视角，适合做硬件预演。
+- **不采用 Blender**：其交互调参与参数化预演不如 Unity / 团结引擎方便；这不是因为 Blender 只能离线渲染（EEVEE 也能实时预览）。
 - **渲染路线**：GPU shader 逐像素处理 + 累积缓冲，或 CPU 按位置步进累积后上传纹理。
-- **参考**：Voxon 为其扫掠体积显示器提供 Unity 插件与 SDK。
+- **参考**：Voxon 为其扫掠体积显示器提供 Unity 插件与 SDK（团结引擎基于 Unity 2022.3，插件兼容性需实测）。
 
 ---
 
@@ -66,8 +69,8 @@ POVLab/                        # 仓库根（保持 POVLab）
 ├── README.md
 ├── .gitignore
 ├── rotational/                # 旋转扫描方案
-│   ├── sim/                   # Unity 模拟工程（Unity Hub 打开这里）
-│   │   ├── Assets/            # Unity 保留名，不可小写
+│   ├── sim/                   # 团结引擎模拟工程（团结 Hub 打开这里）
+│   │   ├── Assets/            # Unity/Tuanjie 保留名，不可小写
 │   │   │   ├── scripts/
 │   │   │   │   ├── mapping/       # 位置→切片映射
 │   │   │   │   ├── accumulation/  # 累积渲染（视觉暂留模拟）
@@ -76,8 +79,8 @@ POVLab/                        # 仓库根（保持 POVLab）
 │   │   │   ├── shaders/
 │   │   │   ├── scenes/
 │   │   │   └── textures/
-│   │   ├── Packages/          # Unity 保留名
-│   │   └── ProjectSettings/   # Unity 保留名
+│   │   ├── Packages/          # Unity/Tuanjie 保留名
+│   │   └── ProjectSettings/   # Unity/Tuanjie 保留名
 │   ├── hardware/
 │   │   ├── electronics/
 │   │   ├── mechanical/
@@ -96,7 +99,7 @@ POVLab/                        # 仓库根（保持 POVLab）
     └── roadmap.md
 ```
 
-> 只有 Unity 硬编码的 `Assets/`、`Packages/`、`ProjectSettings/` 保留大写；其余目录一律小写。若以后使用 `Resources/`、`Editor/`、`Plugins/`、`StreamingAssets/` 等 Unity 特殊目录，同样保留其原始大小写。
+> 只有 Unity/Tuanjie 硬编码的 `Assets/`、`Packages/`、`ProjectSettings/` 保留大写；其余目录一律小写。若以后使用 `Resources/`、`Editor/`、`Plugins/`、`StreamingAssets/` 等特殊目录，同样保留其原始大小写。
 
 ---
 
@@ -116,7 +119,7 @@ POVLab/                        # 仓库根（保持 POVLab）
 
 模拟程序与单片机做的是同一件事，只是执行环境不同：
 
-| 环节 | Sim（Unity） | Hardware（单片机） |
+| 环节 | Sim（团结引擎） | Hardware（单片机） |
 | --- | --- | --- |
 | 位置推进 | 按步进循环 / 时间驱动 | 定时器中断 + 零位传感器 |
 | 切片采样 | 从图像/体素采样颜色 | 查表 / 实时计算 |
@@ -205,8 +208,10 @@ POVLab/                        # 仓库根（保持 POVLab）
 - Voxon Photonics：扫掠体积显示厂商，提供 Unity 插件与 SDK
   - <https://voxon.co/community>
   - <https://voxon.co/sdk-unity>
-- Unity 官方版本与支持信息：<https://unity.com/releases/unity-6/support>
-- 学术实现：多所高校使用 Unity + 自定义 shader 做扫掠体积显示模拟（具体文献待补充）
+- 团结引擎版本与文档：
+  - <https://unity.cn/tuanjie/releases>
+  - <https://docs.unity.cn/cn/tuanjiemanual/>
+- 学术实现：多所高校使用 Unity / 团结引擎 + 自定义 shader 做扫掠体积显示模拟（具体文献待补充）
 
 ---
 

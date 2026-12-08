@@ -18,7 +18,7 @@
 | `direction` | 物理转向 | +1 / -1 | +1 |
 | `bits` | 每通道量化位宽 | bit | 8 |
 | `channels` | 通道数 | 1 / 3 | 1（MVP） |
-| `τ_eye` | 眼睛积分时间 | s | ~1/60 |
+| `τ_eye` | 人眼时间积分尺度（用于闪烁评估，不作空间模糊核） | s | ~1/60 |
 | `γ` | gamma 曲线 | — | TBD |
 
 > `Nslice` 是索引轴上的切片数：旋转分支取 `Nθ`，轴向分支取 `Nz`。
@@ -28,5 +28,5 @@
 - 整卷刷新率 `f_period` ≥ 60 Hz（目标 90 Hz 以上）。
 - 单切片预算 `Δt = 1e6 / (f_period * Nslice)` µs，必须覆盖定位、采样、灯控的总耗时。
 - 查表大小 = `header + Nslice * Ncol * Nled * channels * bytes_per_sample`，需适配目标单片机的 RAM / Flash。
-- `τ_eye` 用于模拟累积窗口；MVP 默认取一个完整周期。
+- `τ_eye` 只用于闪烁 / 时间积分评估；图像重建的累积窗口是一个完整周期，空间模糊由单切片曝光 `Δt_slice` 决定。
 - 数值定稿后，`mapping-spec.md`、`lookup-format.md` 与本表必须同步更新。
