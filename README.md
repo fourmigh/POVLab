@@ -49,7 +49,7 @@ git clone <仓库地址>
 
 1. 打开团结 Hub → **Add project from disk**（或直接运行 `Tuanjie.exe` 选择本目录）；
 2. 选择仓库下的 `rotational/sim/`；
-3. 工程创建后，打开 `Assets/scenes/` 下的主场景。
+3. 打开主场景 `Assets/scenes/Main.scene`（团结引擎的 Scene 扩展名为 `.scene`）。
 
 > 目前 `rotational/sim/` 已写入工程骨架（`ProjectVersion.txt`），但本机尚未安装团结引擎；首次打开时 Tuanjie 会生成其余设置与 `Packages/manifest.json`。
 
@@ -78,6 +78,7 @@ POVLab/                        # 仓库根（保持 POVLab）
 │   │   │   │   └── export/        # 查表数据导出
 │   │   │   ├── shaders/
 │   │   │   ├── scenes/
+│   │   │   │   └── Main.scene
 │   │   │   └── textures/
 │   │   ├── Packages/          # Unity/Tuanjie 保留名
 │   │   └── ProjectSettings/   # Unity/Tuanjie 保留名
