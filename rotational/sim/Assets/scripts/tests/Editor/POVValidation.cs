@@ -29,6 +29,7 @@ namespace POVLab.Editor
                 TestSeam();
                 TestRgb();
                 TestExport();
+                TestSimulationBuild();
             }
             catch (Exception ex)
             {
@@ -235,6 +236,30 @@ namespace POVLab.Editor
             finally
             {
                 UnityEngine.Object.DestroyImmediate(tex);
+            }
+        }
+
+        private static void TestSimulationBuild()
+        {
+            var go = new GameObject("POVSimulationValidation");
+            Texture2D tex = null;
+            try
+            {
+                var sim = go.AddComponent<POVSimulation>();
+                sim.sim = Params(8, 4);
+                tex = MakeTexture(8, 4, (x, y) => new Color32(255, 255, 255, 255));
+                sim.sourceTexture = tex;
+                sim.configureCamera = false;
+                sim.Rebuild();
+
+                Check(sim.transform.childCount >= 2, $"simulation children: expected >= 2, got {sim.transform.childCount}");
+                var renderers = go.GetComponentsInChildren<MeshRenderer>();
+                Check(renderers.Length >= 5, $"simulation renderers: expected >= 5, got {renderers.Length}");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
+                if (tex != null) UnityEngine.Object.DestroyImmediate(tex);
             }
         }
     }

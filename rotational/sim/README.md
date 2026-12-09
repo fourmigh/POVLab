@@ -1,6 +1,6 @@
 # rotational/sim — 团结引擎模拟工程
 
-> 状态：工程骨架（2026-12）。本机尚未安装团结引擎，工程尚未首次打开 / 生成。
+> 状态：MVP 代码已实现（2026-12）；本机已安装团结引擎 1.11.2 并完成批处理验证，待视觉确认。
 
 ## 目标版本
 
@@ -39,8 +39,11 @@ rotational/sim/
 
 - `Assets/scripts/params/SimParams.cs` — 参数定义
 - `Assets/scripts/mapping/CylindricalMapper.cs` — 柱面映射 / 查找表生成
+- `Assets/scripts/accumulation/POVSimulation.cs` — 圆柱累积显示 + 旋转 LED 列
+- `Assets/scripts/accumulation/TestPatternGenerator.cs` — 测试图案（文字 / 条纹 / 棋盘）
 - `Assets/scripts/export/LookupExporter.cs` — v0 二进制导出
 - `Assets/scripts/tests/Editor/POVValidation.cs` — 批处理校验
+- `Assets/scripts/tests/Editor/POVSceneSetup.cs` — 场景装配菜单
 - `tools/verify_lookup.py` — 二进制格式校验
 
 ## 验证
@@ -55,10 +58,27 @@ $env:POV_EXPORT_PATH = "F:\Temp\opencode\pov_validation.bin"
 python tools/verify_lookup.py $env:POV_EXPORT_PATH --dump
 ```
 
+## 可视化 MVP
+
+1. 用团结引擎打开 `Assets/scenes/Main.scene`，按 **Play**。
+2. 选中 `POV Simulation` 物体，在 Inspector 中可调：
+   - `sim.nTheta` / `sim.nLed` / `sim.radiusMm` / `sim.heightMm`
+   - `sim.periodHz` / `sim.eyeIntegrationSeconds`
+   - `pattern`：`Text`（POVLAB）/ `VerticalStripe` / `Checkerboard`
+   - `showAccumulated` / `showLiveColumn` / `rotate` / `angleDegrees`
+3. 右键组件 → **Rebuild** 可重建运行时对象。
+4. 预期效果：
+   - 圆柱面显示累积后的 “POVLAB” 图案；
+   - 一列 LED 按 `periodHz` 旋转，颜色取当前切片；
+   - 左上角显示角度与切片索引。
+
+> 运行时对象（圆柱、LED、材质、纹理）由 `POVSimulation` 生成，不会写进场景文件。
+> 场景装配可用菜单 `POVLab/Setup MVP Scene` 重新生成。
+
 ## 说明
 
 - `ProjectVersion.txt` 已固定为 `2022.3.62t19`；若安装的是其他 `2022.3.62tX`，Hub 会提示版本不一致，可选择用已安装版本打开。
 - **不要**把 `Assets/`、`Packages/`、`ProjectSettings/` 改成小写；它们在大小写敏感系统上会被 Unity/Tuanjie 识别失败。
 - 团结引擎的场景扩展名是 `.scene`（Unity 是 `.unity`）；迁回 Unity 时需要改名并同步 `.meta`。
 - 团结引擎基于 Unity 2022.3 LTS，Unity 6 专属 API / 功能不可用；本工程 MVP 不依赖这些。
-- MVP 实现前，映射 / 查表 / 参数约定以 `shared/` 下的 v0 文档为准。
+- 映射 / 查表 / 参数约定以 `shared/` 下的 v0 文档为准。

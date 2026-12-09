@@ -1,0 +1,45 @@
+#if UNITY_EDITOR
+using UnityEditor;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+
+namespace POVLab.Editor
+{
+    /// <summary>Adds the MVP simulation bootstrap to Assets/scenes/Main.scene.</summary>
+    public static class POVSceneSetup
+    {
+        [MenuItem("POVLab/Setup MVP Scene")]
+        public static void Setup()
+        {
+            const string scenePath = "Assets/scenes/Main.scene";
+            var scene = EditorSceneManager.OpenScene(scenePath, OpenSceneMode.Single);
+
+            var go = GameObject.Find("POV Simulation");
+            if (go == null) go = new GameObject("POV Simulation");
+            var sim = go.GetComponent<POVSimulation>();
+            if (sim == null) sim = go.AddComponent<POVSimulation>();
+
+            sim.sim.nTheta = 240;
+            sim.sim.nLed = 64;
+            sim.sim.nCol = 1;
+            sim.sim.radiusMm = 100f;
+            sim.sim.heightMm = 200f;
+            sim.sim.periodHz = 60f;
+            sim.sim.zeroOffset = 0;
+            sim.sim.direction = 1;
+            sim.sim.rgb = false;
+            sim.sim.bitsPerChannel = 8;
+            sim.pattern = TestPattern.Text;
+            sim.showAccumulated = true;
+            sim.showLiveColumn = true;
+            sim.rotate = true;
+            sim.configureCamera = true;
+
+            EditorSceneManager.MarkSceneDirty(scene);
+            EditorSceneManager.SaveScene(scene);
+            AssetDatabase.SaveAssets();
+            Debug.Log("POV MVP scene setup complete: " + scenePath);
+        }
+    }
+}
+#endif
