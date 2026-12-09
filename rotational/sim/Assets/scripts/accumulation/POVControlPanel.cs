@@ -12,10 +12,28 @@ namespace POVLab
 
         private Vector2 scroll;
         private string status = "";
+        private bool showPanel = true;
+        private bool confirmVisible;
+        private float confirmTimer;
+        private bool wasPreviewPaused;
+        private const float ConfirmSeconds = 5f;
 
         private void Awake()
         {
             if (simulation == null) simulation = FindObjectOfType<POVSimulation>();
+        }
+
+        private void Update()
+        {
+            if (Input.GetKeyDown(KeyCode.Escape))
+            {
+                if (confirmVisible) CancelConfirm();
+                else OpenConfirm();
+            }
+
+            if (!confirmVisible) return;
+            confirmTimer -= Time.unscaledDeltaTime;
+            if (confirmTimer <= 0f) QuitApplication();
         }
 
         private void OnGUI()
@@ -26,6 +44,13 @@ namespace POVLab
                 return;
             }
 
+            if (!showPanel)
+            {
+                if (GUI.Button(new Rect(12f, 12f, 110f, 26f), "Controls")) showPanel = true;
+                if (confirmVisible) DrawConfirmDialog();
+                return;
+            }
+
             SimParams p = simulation.sim;
             bool dirty = false;
 
@@ -33,7 +58,10 @@ namespace POVLab
             scroll = GUILayout.BeginScrollView(scroll, false, false,
                 GUILayout.Width(430f), GUILayout.Height(Mathf.Min(840f, Screen.height - 40f)));
 
+            GUILayout.BeginHorizontal();
             GUILayout.Label("POVLab Control Panel");
+            if (GUILayout.Button("Hide", GUILayout.Width(60f))) { showPanel = false; return; }
+            GUILayout.EndHorizontal();
             GUILayout.Label($"angle={simulation.angleDegrees:F1} deg  slice={simulation.CurrentSliceIndex}/{p.nTheta}");
             GUILayout.Label($"physical={p.periodHz:F1} Hz  preview={simulation.previewRevPerSecond:F2} rev/s{(simulation.previewPaused ? " (paused)" : "")}");
             GUILayout.Label($"lookup={LookupExporter.HeaderSize + p.nTheta * p.nCol * p.nLed * p.Channels * p.BytesPerSample} bytes");
@@ -225,6 +253,72 @@ namespace POVLab
             }
 
             GUILayout.EndScrollView();
+            GUILayout.EndArea();
+
+            if (confirmVisible) DrawConfirmDialog();
+        }
+
+        private void OpenConfirm()
+        {
+            confirmVisible = true;
+            confirmTimer = ConfirmSeconds;
+            if (simulation != null)
+            {
+                wasPreviewPaused = simulation.previewPaused;
+                simulation.previewPaused = true;
+            }
+        }
+
+        private void CancelConfirm()
+        {
+            confirmVisible = false;
+            if (simulation != null) simulation.previewPaused = wasPreviewPaused;
+        }
+
+        private void HidePanel()
+        {
+            showPanel = false;
+            confirmVisible = false;
+            if (simulation != null) simulation.previewPaused = wasPreviewPaused;
+        }
+
+        private void QuitApplication()
+        {
+#if UNITY_EDITOR
+            UnityEditor.EditorApplication.isPlaying = false;
+#else
+            Application.Quit();
+#endif
+        }
+
+        private void DrawConfirmDialog()
+        {
+            Color oldColor = GUI.color;
+            GUI.color = new Color(0f, 0f, 0f, 0.65f);
+            GUI.DrawTexture(new Rect(0f, 0f, Screen.width, Screen.height), Texture2D.whiteTexture);
+            GUI.color = oldColor;
+
+            const float w = 460f;
+            const float h = 230f;
+            var rect = new Rect((Screen.width - w) * 0.5f, (Screen.height - h) * 0.5f, w, h);
+            GUI.Box(rect, "POVLab");
+
+            GUILayout.BeginArea(new Rect(rect.x + 20f, rect.y + 42f, rect.width - 40f, rect.height - 62f));
+            GUILayout.Label("Esc pressed. Hide the control panel or quit?");
+            GUILayout.Label($"Auto-quit in {Mathf.Max(0f, confirmTimer):F1} s");
+
+            Rect bar = GUILayoutUtility.GetRect(1f, 10f, GUILayout.ExpandWidth(true));
+            GUI.Box(bar, GUIContent.none);
+            GUI.color = new Color(0.3f, 0.8f, 1f, 1f);
+            GUI.DrawTexture(new Rect(bar.x, bar.y, bar.width * Mathf.Clamp01(confirmTimer / ConfirmSeconds), bar.height), Texture2D.whiteTexture);
+            GUI.color = oldColor;
+
+            GUILayout.Space(10f);
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Hide panel")) HidePanel();
+            if (GUILayout.Button("Quit now")) QuitApplication();
+            if (GUILayout.Button("Cancel")) CancelConfirm();
+            GUILayout.EndHorizontal();
             GUILayout.EndArea();
         }
 

@@ -122,6 +122,8 @@ python tools/verify_lookup.py $env:POV_EXPORT_PATH --dump
   - `Clear accumulation`
 - `Show accumulated volume` / `Show live panel`
 - `Export lookup .bin`
+- `Esc`：弹出确认框（Hide panel / Quit now / Cancel），5 秒倒计时后自动退出
+- `Hide`：隐藏控制面板；左上角 `Controls` 可重新打开
 
 导出路径在 `Application.persistentDataPath`，Windows 下类似：
 
