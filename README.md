@@ -53,6 +53,8 @@ git clone <仓库地址>
 
 > 目前 `rotational/sim/` 已写入工程骨架（`ProjectVersion.txt`），但本机尚未安装团结引擎；首次打开时 Tuanjie 会生成其余设置与 `Packages/manifest.json`。
 
+> 独立程序：构建后运行 `Builds/Windows/POVLab.exe`。参数面板和查表导出都在程序内，不需要每次打开 Tuanjie。
+
 ### 技术选型说明
 
 - **引擎**：团结引擎（Unity 中国版，基于 Unity 2022.3 LTS）—— 实时交互、可调参、可拖拽视角，适合做硬件预演。

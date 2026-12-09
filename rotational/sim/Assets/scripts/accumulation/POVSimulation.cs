@@ -1,3 +1,4 @@
+using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
 
@@ -45,9 +46,12 @@ namespace POVLab
         private int sourcePixelHeight;
         private Texture2D generatedSource;
 
+        public string LastExportPath { get; private set; }
+
         private void Awake()
         {
             Rebuild();
+            EnsureControlPanel();
         }
 
         private void Update()
@@ -171,7 +175,7 @@ namespace POVLab
         {
             if (columnObject == null || ledRenderers == null || sourcePixels == null) return;
             columnObject.transform.localRotation = Quaternion.Euler(0f, angleDegrees, 0f);
-            int slice = CurrentSlice();
+            int slice = CurrentSliceIndex;
             for (int j = 0; j < sim.nLed; j++)
             {
                 Color32 sampled = SampleSource(slice, j);
@@ -183,10 +187,13 @@ namespace POVLab
             }
         }
 
-        private int CurrentSlice()
+        public int CurrentSliceIndex
         {
-            float normalized = Mathf.Repeat(angleDegrees, 360f) / 360f;
-            return Mathf.Clamp(Mathf.FloorToInt(normalized * sim.nTheta), 0, sim.nTheta - 1);
+            get
+            {
+                float normalized = Mathf.Repeat(angleDegrees, 360f) / 360f;
+                return Mathf.Clamp(Mathf.FloorToInt(normalized * sim.nTheta), 0, sim.nTheta - 1);
+            }
         }
 
         private Color32 SampleSource(int k, int j)
@@ -291,26 +298,29 @@ namespace POVLab
             else DestroyImmediate(obj);
         }
 
+        public string ExportLookup()
+        {
+            if (sourceTexture == null)
+            {
+                Debug.LogError("POVSimulation: no source texture to export.");
+                return null;
+            }
+            string path = Path.Combine(Application.persistentDataPath, LookupExporter.DefaultFileName(sim));
+            LastExportPath = LookupExporter.WriteFile(path, sim, sourceTexture, true);
+            Debug.Log("POV lookup exported: " + LastExportPath);
+            return LastExportPath;
+        }
+
+        private void EnsureControlPanel()
+        {
+            var panel = GetComponent<POVControlPanel>();
+            if (panel == null) panel = gameObject.AddComponent<POVControlPanel>();
+            panel.simulation = this;
+        }
+
         private void OnDestroy()
         {
             ClearGenerated();
-        }
-
-        private void OnGUI()
-        {
-            if (!Application.isPlaying) return;
-            GUILayout.BeginArea(new Rect(12f, 12f, 400f, 145f), GUI.skin.box);
-            GUILayout.Label($"POVLab  angle={angleDegrees:F1} deg  slice={CurrentSlice()}/{sim.nTheta}");
-            GUILayout.Label($"physical={sim.periodHz:F1} Hz  preview={previewRevPerSecond:F2} rev/s{(previewPaused ? "  (paused)" : "")}");
-            previewRevPerSecond = GUILayout.HorizontalSlider(previewRevPerSecond, 0f, 2f);
-            previewPaused = GUILayout.Toggle(previewPaused, "Pause preview");
-            float newAngle = GUILayout.HorizontalSlider(angleDegrees, 0f, 360f);
-            if (!Mathf.Approximately(newAngle, angleDegrees))
-            {
-                angleDegrees = newAngle;
-                previewPaused = true;
-            }
-            GUILayout.EndArea();
         }
     }
 }

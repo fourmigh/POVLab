@@ -75,6 +75,40 @@ python tools/verify_lookup.py $env:POV_EXPORT_PATH --dump
 > 运行时对象（圆柱、LED、材质、纹理）由 `POVSimulation` 生成，不会写进场景文件。
 > 场景装配可用菜单 `POVLab/Setup MVP Scene` 重新生成。
 
+## Windows 独立程序（方案 A）
+
+构建一次后，双击 `Builds/Windows/POVLab.exe` 即可调参数，不需要打开 Tuanjie。
+
+- 菜单：`POVLab/Build Windows Player`
+- 或批处理：
+
+```powershell
+& "F:\Tuanjie\2022.3.62t19\Editor\Tuanjie.exe" -batchmode -nographics -quit `
+  -projectPath "F:\Github\POVLab\rotational\sim" `
+  -executeMethod POVLab.Editor.POVBuild.BuildWindows `
+  -logFile "F:\Temp\opencode\povbuild.log"
+```
+
+输出：`Builds/Windows/POVLab.exe`（`Builds/` 已在 `.gitignore` 中忽略）。
+
+运行后的控制面板可以调：
+
+- `Theta slices` / `LEDs` / `Radius` / `Height`
+- `Zero offset` / `Direction`
+- `LED size` / `RGB output` / `Pattern`
+- `Rebuild`
+- `Preview speed` / `Pause preview` / `Angle`
+- `Show accumulated cylinder` / `Show live LED column`
+- `Export lookup .bin`
+
+导出路径在 `Application.persistentDataPath`，Windows 下类似：
+
+```text
+%USERPROFILE%\AppData\LocalLow\DefaultCompany\sim\
+```
+
+> 构建需要 Tuanjie 编辑器 + 有效 License；构建出的 exe 运行时不需要编辑器。
+
 ## 说明
 
 - `ProjectVersion.txt` 已固定为 `2022.3.62t19`；若安装的是其他 `2022.3.62tX`，Hub 会提示版本不一致，可选择用已安装版本打开。

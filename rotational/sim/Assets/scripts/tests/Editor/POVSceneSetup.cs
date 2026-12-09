@@ -19,6 +19,10 @@ namespace POVLab.Editor
             var sim = go.GetComponent<POVSimulation>();
             if (sim == null) sim = go.AddComponent<POVSimulation>();
 
+            var panel = go.GetComponent<POVControlPanel>();
+            if (panel == null) panel = go.AddComponent<POVControlPanel>();
+            panel.simulation = sim;
+
             sim.sim.nTheta = 240;
             sim.sim.nLed = 64;
             sim.sim.nCol = 1;
