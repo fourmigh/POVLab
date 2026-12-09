@@ -55,8 +55,8 @@ rotational/sim/
 - `Assets/scripts/accumulation/POVSimulation.cs` — 圆柱/面板与体素点云
 - `Assets/scripts/accumulation/TestPatternGenerator.cs` — 测试图案（文字 / 条纹 / 棋盘）
 - `Assets/scripts/export/LookupExporter.cs` — v0 二进制导出
-- `Assets/shaders/POVUnlitDoubleSided.shader` — 双面面板
-- `Assets/shaders/POVVertexColor.shader` — 体素点云
+- `Assets/shaders/POVVertexColor.shader` — LED 点阵面板
+- `Assets/shaders/POVVertexColorSlice.shader` — 按扫描进度显示体素
 - `Assets/scripts/tests/Editor/POVValidation.cs` — 批处理校验
 - `Assets/scripts/tests/Editor/POVSceneSetup.cs` — 场景装配菜单
 - `tools/verify_lookup.py` — 二进制格式校验
@@ -115,6 +115,11 @@ python tools/verify_lookup.py $env:POV_EXPORT_PATH --dump
 - `Theta slices` / `Zero offset` / `Direction`
 - `Refresh` / `RGB output`
 - `Preview speed` / `Pause preview` / `Angle`
+- `POV accumulation`：
+  - `Live accumulation`（跟随角度）
+  - `Static progress`（手动 0–100%）
+  - `LED threshold` / `Point size`
+  - `Clear accumulation`
 - `Show accumulated volume` / `Show live panel`
 - `Export lookup .bin`
 
@@ -125,6 +130,21 @@ python tools/verify_lookup.py $env:POV_EXPORT_PATH --dump
 ```
 
 > 构建需要 Tuanjie 编辑器 + 有效 License；构建出的 exe 运行时不需要编辑器。
+
+## POV 累积
+
+Panel 模式现在按真实时序生成累积结果：
+
+1. 对每个角度 `k`，面板列 `c`、行 `j` 采样体素；
+2. 亮的 LED 在对应世界位置 `(r, φ, z)` 留下一个体素点；
+3. 转完 `Nθ` 个切片后，这些点就是人眼积分出的 3D 图像；
+4. `POV/VertexColorSlice` 用 `_Progress` 只显示已经扫过的切片。
+
+- `Live accumulation`：进度跟随当前角度，转一圈逐步“长出”立方体；
+- `Static progress`：手动拖 0–100% 查看任意累积阶段；
+- `Clear accumulation`：角度归零并暂停，方便重新观察。
+
+> 物理 `60 rev/s` 无法在 60fps 屏幕上直接观看，所以模拟页用慢速预览 + 累积进度来演示视觉暂留。
 
 ## 说明
 

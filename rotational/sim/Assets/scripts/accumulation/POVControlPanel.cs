@@ -131,6 +131,33 @@ namespace POVLab
             }
 
             GUILayout.Space(6);
+            GUILayout.Label("POV Accumulation");
+            simulation.liveAccumulation = GUILayout.Toggle(simulation.liveAccumulation, "Live accumulation (follow angle)");
+            if (!simulation.liveAccumulation)
+            {
+                float progress = GUILayout.HorizontalSlider(simulation.staticProgress, 0f, 1f);
+                GUILayout.Label($"Static progress: {progress * 100f:F0}%");
+                simulation.staticProgress = progress;
+            }
+            GUILayout.Label($"Progress: {simulation.AccumulationProgress * 100f:F0}%");
+
+            float threshold = GUILayout.HorizontalSlider(simulation.ledThreshold, 0f, 1f);
+            GUILayout.Label($"LED threshold: {threshold:F2}");
+            if (!Mathf.Approximately(threshold, simulation.ledThreshold)) { simulation.ledThreshold = threshold; dirty = true; }
+
+            float pointSize = GUILayout.HorizontalSlider(simulation.pointSize, 0.0005f, 0.01f);
+            GUILayout.Label($"Point size: {pointSize:F4} m");
+            if (!Mathf.Approximately(pointSize, simulation.pointSize)) { simulation.pointSize = pointSize; dirty = true; }
+
+            if (GUILayout.Button("Clear accumulation"))
+            {
+                simulation.angleDegrees = 0f;
+                simulation.previewPaused = true;
+                simulation.staticProgress = 0f;
+                status = "Accumulation cleared.";
+            }
+
+            GUILayout.Space(6);
             GUILayout.Label("Sampling");
             int newThetaShared = Mathf.RoundToInt(GUILayout.HorizontalSlider(p.nTheta, 16f, 1024f));
             GUILayout.Label($"Theta slices: {newThetaShared}");

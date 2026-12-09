@@ -41,6 +41,10 @@ namespace POVLab.Editor
             sim.panelText = "POV";
             sim.voxelResolution = 64;
             sim.cubeHalfSize = 0.7f;
+            sim.liveAccumulation = true;
+            sim.staticProgress = 1f;
+            sim.ledThreshold = 0.08f;
+            sim.pointSize = 0.002f;
             sim.pattern = TestPattern.Text;
             sim.showAccumulated = true;
             sim.showLiveColumn = true;

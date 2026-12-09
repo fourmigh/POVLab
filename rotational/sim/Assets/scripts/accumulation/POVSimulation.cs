@@ -40,6 +40,12 @@ namespace POVLab
         [Range(0f, 2f)] public float previewRevPerSecond = 0.2f;
         public bool previewPaused = false;
 
+        [Header("POV Accumulation")]
+        public bool liveAccumulation = true;
+        [Range(0f, 1f)] public float staticProgress = 1f;
+        [Range(0f, 1f)] public float ledThreshold = 0.08f;
+        [Min(0.0002f)] public float pointSize = 0.002f;
+
         private GameObject accumulatedObject;
         private GameObject columnObject;
         private Mesh accumulatedMesh;
@@ -56,12 +62,16 @@ namespace POVLab
         private GameObject panelObject;
         private Mesh panelMesh;
         private Material panelMaterial;
-        private Texture2D panelTexture;
+        private Color32[] panelColors;
         private GameObject volumeObject;
         private Mesh volumeMesh;
         private Material volumeMaterial;
         private VoxelVolume volume;
         private PanelGeometry panelGeometry;
+
+        public float AccumulationProgress => liveAccumulation
+            ? Mathf.Repeat(angleDegrees, 360f) / 360f
+            : Mathf.Clamp01(staticProgress);
 
         public string LastExportPath { get; private set; }
 
@@ -84,6 +94,7 @@ namespace POVLab
                 if (panelObject != null) panelObject.SetActive(showLiveColumn);
                 if (volumeObject != null) volumeObject.SetActive(showAccumulated);
                 UpdatePanel();
+                if (volumeMaterial != null) volumeMaterial.SetFloat("_Progress", AccumulationProgress);
             }
             else
             {
@@ -243,22 +254,17 @@ namespace POVLab
 
         private void BuildPanel()
         {
-            panelTexture = new Texture2D(sim.nCol, sim.nLed, TextureFormat.RGBA32, false)
-            {
-                filterMode = FilterMode.Point,
-                wrapMode = TextureWrapMode.Clamp,
-                name = "POV Panel"
-            };
-            panelMesh = BuildPanelMesh(panelGeometry);
+            panelMesh = BuildPanelLedMesh(panelGeometry);
+            panelColors = new Color32[panelMesh.vertexCount];
             panelObject = new GameObject("Rotating LED Panel");
             panelObject.transform.SetParent(transform, false);
             var filter = panelObject.AddComponent<MeshFilter>();
             filter.sharedMesh = panelMesh;
             var renderer = panelObject.AddComponent<MeshRenderer>();
-            Shader shader = Shader.Find("POV/UnlitDoubleSided");
+            Shader shader = Shader.Find("POV/VertexColor");
             if (shader != null)
             {
-                panelMaterial = new Material(shader) { mainTexture = panelTexture };
+                panelMaterial = new Material(shader);
                 renderer.sharedMaterial = panelMaterial;
             }
             renderer.shadowCastingMode = ShadowCastingMode.Off;
@@ -269,10 +275,12 @@ namespace POVLab
 
         private void UpdatePanel()
         {
-            if (panelObject == null || panelTexture == null || volume == null || panelGeometry == null) return;
+            if (panelObject == null || panelMesh == null || volume == null || panelGeometry == null) return;
+            if (panelColors == null || panelColors.Length != panelMesh.vertexCount)
+                panelColors = new Color32[panelMesh.vertexCount];
+
             panelObject.transform.localRotation = Quaternion.Euler(0f, angleDegrees, 0f);
             float theta = angleDegrees * Mathf.Deg2Rad;
-            var pixels = new Color32[sim.nCol * sim.nLed];
 
             for (int c = 0; c < sim.nCol; c++)
             {
@@ -284,18 +292,21 @@ namespace POVLab
                         byte l = CylindricalMapper.ToLuminance(color);
                         color = new Color32(l, l, l, 255);
                     }
-                    pixels[j * sim.nCol + c] = color;
+                    int baseIndex = (c * sim.nLed + j) * 4;
+                    panelColors[baseIndex] = color;
+                    panelColors[baseIndex + 1] = color;
+                    panelColors[baseIndex + 2] = color;
+                    panelColors[baseIndex + 3] = color;
                 }
             }
 
-            panelTexture.SetPixels32(pixels);
-            panelTexture.Apply();
+            panelMesh.colors32 = panelColors;
         }
 
         private void BuildVolume()
         {
             if (volume == null || panelGeometry == null) return;
-            volumeMesh = BuildVolumeMesh(volume, panelGeometry);
+            volumeMesh = BuildPovVolumeMesh(sim, panelGeometry, volume);
             if (volumeMesh == null) return;
 
             volumeObject = new GameObject("Accumulated Volume");
@@ -303,10 +314,11 @@ namespace POVLab
             var filter = volumeObject.AddComponent<MeshFilter>();
             filter.sharedMesh = volumeMesh;
             var renderer = volumeObject.AddComponent<MeshRenderer>();
-            Shader shader = Shader.Find("POV/VertexColor");
+            Shader shader = Shader.Find("POV/VertexColorSlice");
             if (shader != null)
             {
                 volumeMaterial = new Material(shader);
+                volumeMaterial.SetFloat("_Progress", AccumulationProgress);
                 renderer.sharedMaterial = volumeMaterial;
             }
             renderer.shadowCastingMode = ShadowCastingMode.Off;
@@ -314,54 +326,89 @@ namespace POVLab
             volumeObject.SetActive(showAccumulated);
         }
 
-        private static Mesh BuildPanelMesh(PanelGeometry geom)
+        private static Mesh BuildPanelLedMesh(PanelGeometry geom)
         {
-            float x0 = (-geom.widthMm * 0.5f - geom.axisOffsetMm) / 1000f;
-            float x1 = (geom.widthMm * 0.5f - geom.axisOffsetMm) / 1000f;
-            float y0 = -geom.heightMm * 0.5f / 1000f;
-            float y1 = geom.heightMm * 0.5f / 1000f;
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+            float halfX = (geom.widthMm / Mathf.Max(1, geom.cols)) * 0.35f / 1000f;
+            float halfY = (geom.heightMm / Mathf.Max(1, geom.rows)) * 0.35f / 1000f;
 
-            var mesh = new Mesh { name = "POV Panel" };
-            mesh.vertices = new[]
+            for (int c = 0; c < geom.cols; c++)
             {
-                new Vector3(x0, y0, 0f),
-                new Vector3(x0, y1, 0f),
-                new Vector3(x1, y1, 0f),
-                new Vector3(x1, y0, 0f)
-            };
-            mesh.uv = new[]
-            {
-                new Vector2(0f, 0f),
-                new Vector2(0f, 1f),
-                new Vector2(1f, 1f),
-                new Vector2(1f, 0f)
-            };
-            mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+                float x = (geom.ColumnX(c) - geom.axisOffsetMm) / 1000f;
+                for (int j = 0; j < geom.rows; j++)
+                {
+                    float y = geom.RowZ(j) / 1000f;
+                    int i = vertices.Count;
+                    vertices.Add(new Vector3(x - halfX, y - halfY, 0f));
+                    vertices.Add(new Vector3(x - halfX, y + halfY, 0f));
+                    vertices.Add(new Vector3(x + halfX, y + halfY, 0f));
+                    vertices.Add(new Vector3(x + halfX, y - halfY, 0f));
+                    triangles.Add(i);
+                    triangles.Add(i + 1);
+                    triangles.Add(i + 2);
+                    triangles.Add(i);
+                    triangles.Add(i + 2);
+                    triangles.Add(i + 3);
+                }
+            }
+
+            var mesh = new Mesh { name = "POV LED Panel" };
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            mesh.colors32 = new Color32[vertices.Count];
             mesh.RecalculateBounds();
             return mesh;
         }
 
-        private static Mesh BuildVolumeMesh(VoxelVolume vol, PanelGeometry geom)
+        private Mesh BuildPovVolumeMesh(SimParams simParams, PanelGeometry geom, VoxelVolume vol)
         {
             var vertices = new List<Vector3>();
             var triangles = new List<int>();
             var colors = new List<Color32>();
+            var uvs = new List<Vector2>();
+            var seen = new HashSet<Vector3Int>();
 
-            float rmax = geom.RmaxMm / 1000f;
-            float cell = 2f * rmax / Mathf.Max(1, vol.resolution - 1);
-            float half = Mathf.Max(0.001f, cell * 0.55f);
-            float halfHeight = geom.heightMm * 0.5f / 1000f;
+            float dedup = Mathf.Max(0.0005f, pointSize * 0.6f);
+            float half = Mathf.Max(0.0004f, pointSize * 0.5f);
+            float threshold = Mathf.Clamp01(ledThreshold) * 255f;
 
-            for (int z = 0; z < vol.resolution; z++)
+            for (int k = 0; k < simParams.nTheta; k++)
             {
-                for (int y = 0; y < vol.resolution; y++)
+                float theta = (k + simParams.zeroOffset) * simParams.DeltaThetaRadians;
+                float slice = (k + 1f) / Mathf.Max(1, simParams.nTheta);
+
+                for (int c = 0; c < geom.cols; c++)
                 {
-                    for (int x = 0; x < vol.resolution; x++)
+                    geom.Column(c, out float radiusMm, out float side);
+                    float phi = theta + side;
+                    float r = radiusMm / 1000f;
+                    float x = r * Mathf.Cos(phi);
+                    float z = r * Mathf.Sin(phi);
+
+                    for (int j = 0; j < geom.rows; j++)
                     {
-                        if (!vol.IsLit(x, y, z)) continue;
-                        Vector3 p = vol.NormalizedCenter(x, y, z);
-                        var center = new Vector3(p.x * rmax, p.y * halfHeight, p.z * rmax);
-                        AddCube(vertices, triangles, colors, center, half, vol.Get(x, y, z));
+                        Color32 color = PanelMapper.Sample(simParams, geom, vol, c, j, theta);
+                        float brightness = simParams.rgb
+                            ? Mathf.Max(color.r, Mathf.Max(color.g, color.b))
+                            : CylindricalMapper.ToLuminance(color);
+                        if (brightness < threshold) continue;
+
+                        float y = geom.RowZ(j) / 1000f;
+                        var key = new Vector3Int(
+                            Mathf.RoundToInt(x / dedup),
+                            Mathf.RoundToInt(y / dedup),
+                            Mathf.RoundToInt(z / dedup));
+                        if (!seen.Add(key)) continue;
+
+                        Color32 outColor = simParams.rgb
+                            ? color
+                            : new Color32(
+                                CylindricalMapper.ToLuminance(color),
+                                CylindricalMapper.ToLuminance(color),
+                                CylindricalMapper.ToLuminance(color),
+                                255);
+                        AddCube(vertices, triangles, colors, uvs, new Vector3(x, y, z), half, outColor, slice);
                     }
                 }
             }
@@ -372,11 +419,12 @@ namespace POVLab
             mesh.SetVertices(vertices);
             mesh.SetTriangles(triangles, 0);
             mesh.colors32 = colors.ToArray();
+            mesh.uv = uvs.ToArray();
             mesh.RecalculateBounds();
             return mesh;
         }
 
-        private static void AddCube(List<Vector3> vertices, List<int> triangles, List<Color32> colors, Vector3 center, float h, Color32 color)
+        private static void AddCube(List<Vector3> vertices, List<int> triangles, List<Color32> colors, List<Vector2> uvs, Vector3 center, float h, Color32 color, float slice)
         {
             int i = vertices.Count;
             vertices.Add(center + new Vector3(-h, -h, -h));
@@ -398,7 +446,11 @@ namespace POVLab
                 3,7,4, 3,4,0
             };
             for (int k = 0; k < indices.Length; k++) triangles.Add(i + indices[k]);
-            for (int k = 0; k < 8; k++) colors.Add(color);
+            for (int k = 0; k < 8; k++)
+            {
+                colors.Add(color);
+                uvs.Add(new Vector2(slice, 0f));
+            }
         }
 
         public int CurrentSliceIndex
@@ -540,14 +592,13 @@ namespace POVLab
             DestroySafe(volumeMaterial);
             DestroySafe(panelMesh);
             DestroySafe(volumeMesh);
-            DestroySafe(panelTexture);
             panelObject = null;
             volumeObject = null;
             panelMaterial = null;
             volumeMaterial = null;
             panelMesh = null;
             volumeMesh = null;
-            panelTexture = null;
+            panelColors = null;
             volume = null;
             panelGeometry = null;
 

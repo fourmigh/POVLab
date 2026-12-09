@@ -366,15 +366,15 @@ namespace POVLab.Editor
                 sim.sim = new SimParams
                 {
                     mode = SimMode.Panel,
-                    nTheta = 8,
-                    nCol = 4,
-                    nLed = 4,
+                    nTheta = 64,
+                    nCol = 16,
+                    nLed = 16,
                     panelWidthMm = 100f,
                     panelHeightMm = 100f,
                     axisOffsetMm = 0f
                 };
                 sim.panelContent = PanelContentType.CubeWireframe;
-                sim.voxelResolution = 16;
+                sim.voxelResolution = 32;
                 sim.configureCamera = false;
                 sim.Rebuild();
 
