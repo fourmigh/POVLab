@@ -35,6 +35,26 @@ rotational/sim/
     └── ProjectVersion.txt # 已固定为 2022.3.62t19
 ```
 
+## 已实现（v0）
+
+- `Assets/scripts/params/SimParams.cs` — 参数定义
+- `Assets/scripts/mapping/CylindricalMapper.cs` — 柱面映射 / 查找表生成
+- `Assets/scripts/export/LookupExporter.cs` — v0 二进制导出
+- `Assets/scripts/tests/Editor/POVValidation.cs` — 批处理校验
+- `tools/verify_lookup.py` — 二进制格式校验
+
+## 验证
+
+```powershell
+$env:POV_EXPORT_PATH = "F:\Temp\opencode\pov_validation.bin"
+& "F:\Tuanjie\2022.3.62t19\Editor\Tuanjie.exe" -batchmode -nographics -quit `
+  -projectPath "F:\Github\POVLab\rotational\sim" `
+  -executeMethod POVLab.Editor.POVValidation.Run `
+  -logFile "F:\Temp\opencode\tuanjie-validation.log"
+
+python tools/verify_lookup.py $env:POV_EXPORT_PATH --dump
+```
+
 ## 说明
 
 - `ProjectVersion.txt` 已固定为 `2022.3.62t19`；若安装的是其他 `2022.3.62tX`，Hub 会提示版本不一致，可选择用已安装版本打开。
