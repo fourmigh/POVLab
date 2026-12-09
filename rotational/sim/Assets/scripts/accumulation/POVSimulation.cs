@@ -141,7 +141,7 @@ namespace POVLab
             ledRenderers = new MeshRenderer[sim.nLed];
             Shader shader = Shader.Find("Unlit/Color");
             ledMaterial = shader != null ? new Material(shader) : null;
-            float radius = sim.RadiusMeters + Mathf.Max(0.005f, ledSize * 0.5f);
+            float radius = sim.RadiusMeters + Mathf.Max(ledSize, 0.01f);
 
             for (int j = 0; j < sim.nLed; j++)
             {
