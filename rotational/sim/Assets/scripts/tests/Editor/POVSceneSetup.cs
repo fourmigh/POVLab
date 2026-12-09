@@ -33,6 +33,8 @@ namespace POVLab.Editor
             sim.showAccumulated = true;
             sim.showLiveColumn = true;
             sim.rotate = true;
+            sim.previewRevPerSecond = 0.2f;
+            sim.previewPaused = false;
             sim.configureCamera = true;
 
             EditorSceneManager.MarkSceneDirty(scene);

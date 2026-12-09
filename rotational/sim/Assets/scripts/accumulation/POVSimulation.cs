@@ -27,6 +27,11 @@ namespace POVLab
         [Min(0.001f)] public float ledSize = 0.012f;
         public bool configureCamera = true;
 
+        [Header("Preview")]
+        [Tooltip("Visual rotation speed for preview only; physical timing remains sim.periodHz.")]
+        [Range(0f, 2f)] public float previewRevPerSecond = 0.2f;
+        public bool previewPaused = false;
+
         private GameObject accumulatedObject;
         private GameObject columnObject;
         private Mesh accumulatedMesh;
@@ -48,9 +53,9 @@ namespace POVLab
         private void Update()
         {
             if (!Application.isPlaying) return;
-            if (rotate)
+            if (rotate && !previewPaused)
             {
-                angleDegrees = Mathf.Repeat(angleDegrees + sim.periodHz * 360f * Time.deltaTime, 360f);
+                angleDegrees = Mathf.Repeat(angleDegrees + previewRevPerSecond * 360f * Time.deltaTime, 360f);
             }
             if (accumulatedObject != null) accumulatedObject.SetActive(showAccumulated);
             if (columnObject != null) columnObject.SetActive(showLiveColumn);
@@ -294,8 +299,18 @@ namespace POVLab
         private void OnGUI()
         {
             if (!Application.isPlaying) return;
-            GUI.Label(new Rect(12f, 12f, 520f, 22f),
-                $"POVLab  θ={angleDegrees:F1}°  slice={CurrentSlice()}/{sim.nTheta}  f={sim.periodHz:F1} Hz");
+            GUILayout.BeginArea(new Rect(12f, 12f, 400f, 145f), GUI.skin.box);
+            GUILayout.Label($"POVLab  angle={angleDegrees:F1} deg  slice={CurrentSlice()}/{sim.nTheta}");
+            GUILayout.Label($"physical={sim.periodHz:F1} Hz  preview={previewRevPerSecond:F2} rev/s{(previewPaused ? "  (paused)" : "")}");
+            previewRevPerSecond = GUILayout.HorizontalSlider(previewRevPerSecond, 0f, 2f);
+            previewPaused = GUILayout.Toggle(previewPaused, "Pause preview");
+            float newAngle = GUILayout.HorizontalSlider(angleDegrees, 0f, 360f);
+            if (!Mathf.Approximately(newAngle, angleDegrees))
+            {
+                angleDegrees = newAngle;
+                previewPaused = true;
+            }
+            GUILayout.EndArea();
         }
     }
 }
