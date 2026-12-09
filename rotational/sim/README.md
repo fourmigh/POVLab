@@ -8,6 +8,15 @@
 - 编辑器版本：`2022.3.62t19`（基于 Unity 2022.3 LTS）
 - Changeset：`b9304aec7924`
 
+## 两种模式
+
+- **Strip**：单列 LED 旋转 → 圆柱面图像（第一版 MVP）。
+- **Panel**：2D LED 面板旋转 → 3D 体积（当前默认，对应视频里的立方体）。
+  - `Columns` / `Rows` 默认 16 × 16，可在控制面板里调，不是写死的。
+  - `Panel width` / `Panel height` / `Axis offset`：`0` 为中心轴，`±W/2` 为边缘轴。
+  - `Content`：立方体线框 / 3D 文字。
+  - 累积结果用体素点云显示，旋转面板显示当前切片。
+
 ## 打开方式
 
 1. 安装 **团结引擎 1.11.2**（团结 Hub 或官方安装包）。
@@ -38,10 +47,16 @@ rotational/sim/
 ## 已实现（v0）
 
 - `Assets/scripts/params/SimParams.cs` — 参数定义
-- `Assets/scripts/mapping/CylindricalMapper.cs` — 柱面映射 / 查找表生成
-- `Assets/scripts/accumulation/POVSimulation.cs` — 圆柱累积显示 + 旋转 LED 列
+- `Assets/scripts/mapping/CylindricalMapper.cs` — 单列/圆柱面映射
+- `Assets/scripts/mapping/PanelGeometry.cs` — 面板几何 / 中心轴 / 边缘轴
+- `Assets/scripts/mapping/PanelMapper.cs` — 2D 面板 → 3D 体素映射
+- `Assets/scripts/content/VoxelVolume.cs` — 体素网格
+- `Assets/scripts/content/VoxelContent.cs` — 内置立方体 / 文字
+- `Assets/scripts/accumulation/POVSimulation.cs` — 圆柱/面板与体素点云
 - `Assets/scripts/accumulation/TestPatternGenerator.cs` — 测试图案（文字 / 条纹 / 棋盘）
 - `Assets/scripts/export/LookupExporter.cs` — v0 二进制导出
+- `Assets/shaders/POVUnlitDoubleSided.shader` — 双面面板
+- `Assets/shaders/POVVertexColor.shader` — 体素点云
 - `Assets/scripts/tests/Editor/POVValidation.cs` — 批处理校验
 - `Assets/scripts/tests/Editor/POVSceneSetup.cs` — 场景装配菜单
 - `tools/verify_lookup.py` — 二进制格式校验
@@ -60,20 +75,19 @@ python tools/verify_lookup.py $env:POV_EXPORT_PATH --dump
 
 ## 可视化 MVP
 
-1. 用团结引擎打开 `Assets/scenes/Main.scene`，按 **Play**。
-2. 选中 `POV Simulation` 物体，在 Inspector 中可调：
-   - `sim.nTheta` / `sim.nLed` / `sim.radiusMm` / `sim.heightMm`
-   - `sim.periodHz` / `sim.eyeIntegrationSeconds`
-   - `pattern`：`Text`（POVLAB）/ `VerticalStripe` / `Checkerboard`
-   - `showAccumulated` / `showLiveColumn` / `rotate` / `angleDegrees`
-3. 右键组件 → **Rebuild** 可重建运行时对象。
-4. 预期效果：
-   - 圆柱面显示累积后的 “POVLAB” 图案；
-   - 一列 LED 按 `periodHz` 旋转，颜色取当前切片；
-   - 左上角显示角度与切片索引。
+默认是 **Panel** 模式（3D 体积）；切换到 **Strip** 可看圆柱面版本。
 
-> 运行时对象（圆柱、LED、材质、纹理）由 `POVSimulation` 生成，不会写进场景文件。
-> 场景装配可用菜单 `POVLab/Setup MVP Scene` 重新生成。
+1. 用团结引擎打开 `Assets/scenes/Main.scene`，按 **Play**。
+2. 选中 `POV Simulation` 物体，在 Inspector 中可调，或直接用运行时控制面板。
+3. 预期效果（Panel）：
+   - 旋转的 2D LED 面板显示立方体切片；
+   - 累积结果是一个 3D 立方体线框点云；
+   - 左上角面板显示参数、RPM、单片时间、查表大小。
+4. 切到 Strip：
+   - 圆柱面显示 `POVLAB`；
+   - 一列 LED 按预览速度旋转。
+
+> 运行时对象（面板、体素点云、材质、纹理）由 `POVSimulation` 生成，不会写进场景文件。
 
 ## Windows 独立程序（方案 A）
 
@@ -93,12 +107,15 @@ python tools/verify_lookup.py $env:POV_EXPORT_PATH --dump
 
 运行后的控制面板可以调：
 
-- `Theta slices` / `LEDs` / `Radius` / `Height`
-- `Zero offset` / `Direction`
-- `LED size` / `RGB output` / `Pattern`
-- `Rebuild`
+- `Mode`：Strip / Panel
+- `Columns` / `Rows`（默认 16 × 16）
+- `Panel width` / `Panel height` / `Axis offset`（Center / Left edge / Right edge）
+- `Content`：Cube / Text
+- `Voxel resolution` / `Cube half size`
+- `Theta slices` / `Zero offset` / `Direction`
+- `Refresh` / `RGB output`
 - `Preview speed` / `Pause preview` / `Angle`
-- `Show accumulated cylinder` / `Show live LED column`
+- `Show accumulated volume` / `Show live panel`
 - `Export lookup .bin`
 
 导出路径在 `Application.persistentDataPath`，Windows 下类似：

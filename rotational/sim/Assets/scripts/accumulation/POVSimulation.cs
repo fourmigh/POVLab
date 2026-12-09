@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
 using UnityEngine.Rendering;
@@ -5,20 +6,26 @@ using UnityEngine.Rendering;
 namespace POVLab
 {
     /// <summary>
-    /// Minimal Phase 1 visualisation:
-    /// - a cylinder showing the accumulated cylindrical unwrap
-    /// - a rotating column of LEDs showing the current slice
+    /// Phase 1/2 visualisation:
+    /// - Strip: a rotating single LED column showing a cylindrical surface
+    /// - Panel: a rotating 2D LED panel showing slices of a 3D voxel volume
     /// </summary>
     public class POVSimulation : MonoBehaviour
     {
         [Header("Parameters")]
         public SimParams sim = new SimParams();
 
-        [Header("Source")]
+        [Header("Strip Source")]
         public Texture2D sourceTexture;
         public TestPattern pattern = TestPattern.Text;
         [Min(8)] public int sourceWidth = 512;
         [Min(8)] public int sourceHeight = 128;
+
+        [Header("Panel Content")]
+        public PanelContentType panelContent = PanelContentType.CubeWireframe;
+        public string panelText = "POV";
+        [Min(8)] public int voxelResolution = 64;
+        [Range(0.1f, 0.98f)] public float cubeHalfSize = 0.7f;
 
         [Header("Display")]
         public bool showAccumulated = true;
@@ -46,6 +53,16 @@ namespace POVLab
         private int sourcePixelHeight;
         private Texture2D generatedSource;
 
+        private GameObject panelObject;
+        private Mesh panelMesh;
+        private Material panelMaterial;
+        private Texture2D panelTexture;
+        private GameObject volumeObject;
+        private Mesh volumeMesh;
+        private Material volumeMaterial;
+        private VoxelVolume volume;
+        private PanelGeometry panelGeometry;
+
         public string LastExportPath { get; private set; }
 
         private void Awake()
@@ -61,9 +78,19 @@ namespace POVLab
             {
                 angleDegrees = Mathf.Repeat(angleDegrees + previewRevPerSecond * 360f * Time.deltaTime, 360f);
             }
-            if (accumulatedObject != null) accumulatedObject.SetActive(showAccumulated);
-            if (columnObject != null) columnObject.SetActive(showLiveColumn);
-            UpdateColumn();
+
+            if (sim.mode == SimMode.Panel)
+            {
+                if (panelObject != null) panelObject.SetActive(showLiveColumn);
+                if (volumeObject != null) volumeObject.SetActive(showAccumulated);
+                UpdatePanel();
+            }
+            else
+            {
+                if (accumulatedObject != null) accumulatedObject.SetActive(showAccumulated);
+                if (columnObject != null) columnObject.SetActive(showLiveColumn);
+                UpdateColumn();
+            }
         }
 
         [ContextMenu("Rebuild")]
@@ -77,6 +104,20 @@ namespace POVLab
             catch (System.Exception ex)
             {
                 Debug.LogError("POVSimulation: invalid parameters: " + ex.Message);
+                return;
+            }
+
+            if (sim.mode == SimMode.Panel) RebuildPanel();
+            else RebuildStrip();
+
+            if (configureCamera) SetupCamera();
+        }
+
+        private void RebuildStrip()
+        {
+            if (sim.nCol != 1)
+            {
+                Debug.LogError("POVSimulation: Strip mode requires sim.nCol = 1.");
                 return;
             }
 
@@ -97,7 +138,20 @@ namespace POVLab
 
             BuildAccumulated();
             BuildColumn();
-            if (configureCamera) SetupCamera();
+        }
+
+        private void RebuildPanel()
+        {
+            if (sim.nCol < 2 || sim.nLed < 2)
+            {
+                // Migrate a scene created before panel mode existed.
+                sim.nCol = 16;
+                sim.nLed = 16;
+            }
+            panelGeometry = PanelGeometry.From(sim);
+            volume = VoxelContent.Create(panelContent, voxelResolution, panelText, cubeHalfSize);
+            BuildPanel();
+            BuildVolume();
         }
 
         private void BuildAccumulated()
@@ -187,6 +241,166 @@ namespace POVLab
             }
         }
 
+        private void BuildPanel()
+        {
+            panelTexture = new Texture2D(sim.nCol, sim.nLed, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp,
+                name = "POV Panel"
+            };
+            panelMesh = BuildPanelMesh(panelGeometry);
+            panelObject = new GameObject("Rotating LED Panel");
+            panelObject.transform.SetParent(transform, false);
+            var filter = panelObject.AddComponent<MeshFilter>();
+            filter.sharedMesh = panelMesh;
+            var renderer = panelObject.AddComponent<MeshRenderer>();
+            Shader shader = Shader.Find("POV/UnlitDoubleSided");
+            if (shader != null)
+            {
+                panelMaterial = new Material(shader) { mainTexture = panelTexture };
+                renderer.sharedMaterial = panelMaterial;
+            }
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            panelObject.SetActive(showLiveColumn);
+            UpdatePanel();
+        }
+
+        private void UpdatePanel()
+        {
+            if (panelObject == null || panelTexture == null || volume == null || panelGeometry == null) return;
+            panelObject.transform.localRotation = Quaternion.Euler(0f, angleDegrees, 0f);
+            float theta = angleDegrees * Mathf.Deg2Rad;
+            var pixels = new Color32[sim.nCol * sim.nLed];
+
+            for (int c = 0; c < sim.nCol; c++)
+            {
+                for (int j = 0; j < sim.nLed; j++)
+                {
+                    Color32 color = PanelMapper.Sample(sim, panelGeometry, volume, c, j, theta);
+                    if (!sim.rgb)
+                    {
+                        byte l = CylindricalMapper.ToLuminance(color);
+                        color = new Color32(l, l, l, 255);
+                    }
+                    pixels[j * sim.nCol + c] = color;
+                }
+            }
+
+            panelTexture.SetPixels32(pixels);
+            panelTexture.Apply();
+        }
+
+        private void BuildVolume()
+        {
+            if (volume == null || panelGeometry == null) return;
+            volumeMesh = BuildVolumeMesh(volume, panelGeometry);
+            if (volumeMesh == null) return;
+
+            volumeObject = new GameObject("Accumulated Volume");
+            volumeObject.transform.SetParent(transform, false);
+            var filter = volumeObject.AddComponent<MeshFilter>();
+            filter.sharedMesh = volumeMesh;
+            var renderer = volumeObject.AddComponent<MeshRenderer>();
+            Shader shader = Shader.Find("POV/VertexColor");
+            if (shader != null)
+            {
+                volumeMaterial = new Material(shader);
+                renderer.sharedMaterial = volumeMaterial;
+            }
+            renderer.shadowCastingMode = ShadowCastingMode.Off;
+            renderer.receiveShadows = false;
+            volumeObject.SetActive(showAccumulated);
+        }
+
+        private static Mesh BuildPanelMesh(PanelGeometry geom)
+        {
+            float x0 = (-geom.widthMm * 0.5f - geom.axisOffsetMm) / 1000f;
+            float x1 = (geom.widthMm * 0.5f - geom.axisOffsetMm) / 1000f;
+            float y0 = -geom.heightMm * 0.5f / 1000f;
+            float y1 = geom.heightMm * 0.5f / 1000f;
+
+            var mesh = new Mesh { name = "POV Panel" };
+            mesh.vertices = new[]
+            {
+                new Vector3(x0, y0, 0f),
+                new Vector3(x0, y1, 0f),
+                new Vector3(x1, y1, 0f),
+                new Vector3(x1, y0, 0f)
+            };
+            mesh.uv = new[]
+            {
+                new Vector2(0f, 0f),
+                new Vector2(0f, 1f),
+                new Vector2(1f, 1f),
+                new Vector2(1f, 0f)
+            };
+            mesh.triangles = new[] { 0, 1, 2, 0, 2, 3 };
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static Mesh BuildVolumeMesh(VoxelVolume vol, PanelGeometry geom)
+        {
+            var vertices = new List<Vector3>();
+            var triangles = new List<int>();
+            var colors = new List<Color32>();
+
+            float rmax = geom.RmaxMm / 1000f;
+            float cell = 2f * rmax / Mathf.Max(1, vol.resolution - 1);
+            float half = Mathf.Max(0.001f, cell * 0.55f);
+            float halfHeight = geom.heightMm * 0.5f / 1000f;
+
+            for (int z = 0; z < vol.resolution; z++)
+            {
+                for (int y = 0; y < vol.resolution; y++)
+                {
+                    for (int x = 0; x < vol.resolution; x++)
+                    {
+                        if (!vol.IsLit(x, y, z)) continue;
+                        Vector3 p = vol.NormalizedCenter(x, y, z);
+                        var center = new Vector3(p.x * rmax, p.y * halfHeight, p.z * rmax);
+                        AddCube(vertices, triangles, colors, center, half, vol.Get(x, y, z));
+                    }
+                }
+            }
+
+            if (vertices.Count == 0) return null;
+
+            var mesh = new Mesh { name = "POV Volume", indexFormat = UnityEngine.Rendering.IndexFormat.UInt32 };
+            mesh.SetVertices(vertices);
+            mesh.SetTriangles(triangles, 0);
+            mesh.colors32 = colors.ToArray();
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        private static void AddCube(List<Vector3> vertices, List<int> triangles, List<Color32> colors, Vector3 center, float h, Color32 color)
+        {
+            int i = vertices.Count;
+            vertices.Add(center + new Vector3(-h, -h, -h));
+            vertices.Add(center + new Vector3(h, -h, -h));
+            vertices.Add(center + new Vector3(h, h, -h));
+            vertices.Add(center + new Vector3(-h, h, -h));
+            vertices.Add(center + new Vector3(-h, -h, h));
+            vertices.Add(center + new Vector3(h, -h, h));
+            vertices.Add(center + new Vector3(h, h, h));
+            vertices.Add(center + new Vector3(-h, h, h));
+
+            int[] indices =
+            {
+                0,1,2, 0,2,3,
+                4,6,5, 4,7,6,
+                0,4,5, 0,5,1,
+                1,5,6, 1,6,2,
+                2,6,7, 2,7,3,
+                3,7,4, 3,4,0
+            };
+            for (int k = 0; k < indices.Length; k++) triangles.Add(i + indices[k]);
+            for (int k = 0; k < 8; k++) colors.Add(color);
+        }
+
         public int CurrentSliceIndex
         {
             get
@@ -209,7 +423,8 @@ namespace POVLab
             if (cam == null) return;
             cam.nearClipPlane = 0.01f;
             cam.farClipPlane = 10f;
-            float distance = Mathf.Max(sim.RadiusMeters * 4f, 0.5f);
+            float radius = sim.mode == SimMode.Panel ? sim.PanelRmaxMeters : sim.RadiusMeters;
+            float distance = Mathf.Max(radius * 4f, 0.5f);
             cam.transform.position = new Vector3(0f, 0f, distance);
             cam.transform.LookAt(Vector3.zero);
             cam.clearFlags = CameraClearFlags.SolidColor;
@@ -266,6 +481,42 @@ namespace POVLab
             return mesh;
         }
 
+        public string ExportLookup()
+        {
+            string path = Path.Combine(Application.persistentDataPath, LookupExporter.DefaultFileName(sim));
+
+            if (sim.mode == SimMode.Panel)
+            {
+                if (volume == null || panelGeometry == null)
+                {
+                    Debug.LogError("POVSimulation: panel volume is not built.");
+                    return null;
+                }
+                int payloadSize;
+                byte[] payload = PanelMapper.BuildLookup(sim, panelGeometry, volume, out payloadSize);
+                LastExportPath = LookupExporter.WriteFile(path, sim, payload, true);
+            }
+            else
+            {
+                if (sourceTexture == null)
+                {
+                    Debug.LogError("POVSimulation: no source texture to export.");
+                    return null;
+                }
+                LastExportPath = LookupExporter.WriteFile(path, sim, sourceTexture, true);
+            }
+
+            Debug.Log("POV lookup exported: " + LastExportPath);
+            return LastExportPath;
+        }
+
+        private void EnsureControlPanel()
+        {
+            var panel = GetComponent<POVControlPanel>();
+            if (panel == null) panel = gameObject.AddComponent<POVControlPanel>();
+            panel.simulation = this;
+        }
+
         private void ClearGenerated()
         {
             DestroySafe(accumulatedObject);
@@ -283,6 +534,23 @@ namespace POVLab
             ledRenderers = null;
             sourcePixels = null;
 
+            DestroySafe(panelObject);
+            DestroySafe(volumeObject);
+            DestroySafe(panelMaterial);
+            DestroySafe(volumeMaterial);
+            DestroySafe(panelMesh);
+            DestroySafe(volumeMesh);
+            DestroySafe(panelTexture);
+            panelObject = null;
+            volumeObject = null;
+            panelMaterial = null;
+            volumeMaterial = null;
+            panelMesh = null;
+            volumeMesh = null;
+            panelTexture = null;
+            volume = null;
+            panelGeometry = null;
+
             if (generatedSource != null)
             {
                 if (sourceTexture == generatedSource) sourceTexture = null;
@@ -296,26 +564,6 @@ namespace POVLab
             if (obj == null) return;
             if (Application.isPlaying) Destroy(obj);
             else DestroyImmediate(obj);
-        }
-
-        public string ExportLookup()
-        {
-            if (sourceTexture == null)
-            {
-                Debug.LogError("POVSimulation: no source texture to export.");
-                return null;
-            }
-            string path = Path.Combine(Application.persistentDataPath, LookupExporter.DefaultFileName(sim));
-            LastExportPath = LookupExporter.WriteFile(path, sim, sourceTexture, true);
-            Debug.Log("POV lookup exported: " + LastExportPath);
-            return LastExportPath;
-        }
-
-        private void EnsureControlPanel()
-        {
-            var panel = GetComponent<POVControlPanel>();
-            if (panel == null) panel = gameObject.AddComponent<POVControlPanel>();
-            panel.simulation = this;
         }
 
         private void OnDestroy()

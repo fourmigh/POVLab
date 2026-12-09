@@ -55,6 +55,24 @@ namespace POVLab
             return tex;
         }
 
+        public static Texture2D CreateText(int width, int height, string text)
+        {
+            width = Mathf.Max(8, width);
+            height = Mathf.Max(8, height);
+            var tex = new Texture2D(width, height, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Repeat
+            };
+            var pixels = new Color32[width * height];
+            var black = new Color32(0, 0, 0, 255);
+            for (int i = 0; i < pixels.Length; i++) pixels[i] = black;
+            DrawText(pixels, width, height, text);
+            tex.SetPixels32(pixels);
+            tex.Apply();
+            return tex;
+        }
+
         private static void DrawStripe(Color32[] pixels, int width, int height)
         {
             var white = new Color32(255, 255, 255, 255);

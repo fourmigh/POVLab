@@ -24,15 +24,23 @@ namespace POVLab.Editor
             panel.simulation = sim;
 
             sim.sim.nTheta = 240;
-            sim.sim.nLed = 64;
-            sim.sim.nCol = 1;
-            sim.sim.radiusMm = 100f;
-            sim.sim.heightMm = 200f;
+            sim.sim.nCol = 16;
+            sim.sim.nLed = 16;
+            sim.sim.panelWidthMm = 100f;
+            sim.sim.panelHeightMm = 100f;
+            sim.sim.axisOffsetMm = 0f;
+            sim.sim.radiusMm = 50f;
+            sim.sim.heightMm = 100f;
             sim.sim.periodHz = 60f;
             sim.sim.zeroOffset = 0;
             sim.sim.direction = 1;
             sim.sim.rgb = false;
             sim.sim.bitsPerChannel = 8;
+            sim.sim.mode = SimMode.Panel;
+            sim.panelContent = PanelContentType.CubeWireframe;
+            sim.panelText = "POV";
+            sim.voxelResolution = 64;
+            sim.cubeHalfSize = 0.7f;
             sim.pattern = TestPattern.Text;
             sim.showAccumulated = true;
             sim.showLiveColumn = true;

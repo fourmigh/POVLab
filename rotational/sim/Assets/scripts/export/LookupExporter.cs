@@ -16,14 +16,25 @@ namespace POVLab
         public const ushort Version = 1;
         public const ushort HeaderSize = 32;
 
-        /// <summary>Build the complete .bin file in memory.</summary>
+        /// <summary>Build a .bin from a strip source texture (nCol = 1).</summary>
         public static byte[] BuildFile(SimParams p, Texture2D source, bool includeCrc = true)
         {
             p.Validate();
-            if (p.nCol != 1) throw new NotSupportedException("MVP supports nCol = 1 only.");
-
             int payloadSize;
             byte[] payload = CylindricalMapper.BuildLookup(p, source, out payloadSize);
+            return BuildFile(p, payload, includeCrc);
+        }
+
+        /// <summary>Build a .bin from an already sampled payload.</summary>
+        public static byte[] BuildFile(SimParams p, byte[] payload, bool includeCrc = true)
+        {
+            if (payload == null) throw new ArgumentNullException(nameof(payload));
+            p.Validate();
+
+            int expected = p.nTheta * p.nCol * p.nLed * p.Channels * p.BytesPerSample;
+            if (payload.Length != expected)
+                throw new ArgumentException($"Payload size mismatch: expected {expected}, got {payload.Length}.");
+
             uint crc = includeCrc ? Crc32.Compute(payload) : 0u;
             byte flags = includeCrc ? FlagCrc32 : (byte)0;
 
@@ -45,7 +56,7 @@ namespace POVLab
                     bw.Write((sbyte)p.direction);
                     bw.Write(flags);
                     bw.Write((ushort)0);
-                    bw.Write((uint)payloadSize);
+                    bw.Write((uint)payload.Length);
                     bw.Write(crc);
                     bw.Write(payload);
                 }
@@ -53,11 +64,24 @@ namespace POVLab
             }
         }
 
-        /// <summary>Write the v0 .bin file and return its absolute path.</summary>
+        /// <summary>Write a .bin from a strip source texture and return its absolute path.</summary>
         public static string WriteFile(string path, SimParams p, Texture2D source, bool includeCrc = true)
         {
             if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Path is empty.", nameof(path));
             byte[] bytes = BuildFile(p, source, includeCrc);
+            return WriteBytes(path, bytes);
+        }
+
+        /// <summary>Write a .bin from a sampled payload and return its absolute path.</summary>
+        public static string WriteFile(string path, SimParams p, byte[] payload, bool includeCrc = true)
+        {
+            if (string.IsNullOrWhiteSpace(path)) throw new ArgumentException("Path is empty.", nameof(path));
+            byte[] bytes = BuildFile(p, payload, includeCrc);
+            return WriteBytes(path, bytes);
+        }
+
+        private static string WriteBytes(string path, byte[] bytes)
+        {
             string dir = Path.GetDirectoryName(path);
             if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
             File.WriteAllBytes(path, bytes);

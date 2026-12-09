@@ -29,32 +29,112 @@ namespace POVLab
             SimParams p = simulation.sim;
             bool dirty = false;
 
-            GUILayout.BeginArea(new Rect(12f, 12f, 440f, Mathf.Min(820f, Screen.height - 24f)), GUI.skin.box);
+            GUILayout.BeginArea(new Rect(12f, 12f, 450f, Mathf.Min(860f, Screen.height - 24f)), GUI.skin.box);
             scroll = GUILayout.BeginScrollView(scroll, false, false,
-                GUILayout.Width(420f), GUILayout.Height(Mathf.Min(800f, Screen.height - 40f)));
+                GUILayout.Width(430f), GUILayout.Height(Mathf.Min(840f, Screen.height - 40f)));
 
             GUILayout.Label("POVLab Control Panel");
             GUILayout.Label($"angle={simulation.angleDegrees:F1} deg  slice={simulation.CurrentSliceIndex}/{p.nTheta}");
             GUILayout.Label($"physical={p.periodHz:F1} Hz  preview={simulation.previewRevPerSecond:F2} rev/s{(simulation.previewPaused ? " (paused)" : "")}");
             GUILayout.Label($"lookup={LookupExporter.HeaderSize + p.nTheta * p.nCol * p.nLed * p.Channels * p.BytesPerSample} bytes");
+            float rpm = p.periodHz * 60f;
+            float sliceUs = p.nTheta > 0 ? 1e6f / (p.periodHz * p.nTheta) : 0f;
+            float dataRate = p.nTheta * p.nCol * p.nLed * p.Channels * p.BytesPerSample * p.periodHz / (1024f * 1024f);
+            GUILayout.Label($"RPM={rpm:F0}  slice={sliceUs:F1} us  data={dataRate:F2} MB/s");
             GUILayout.Space(6);
 
+            GUILayout.Label("Mode");
+            GUILayout.BeginHorizontal();
+            if (GUILayout.Button("Strip")) SwitchMode(p, SimMode.Strip, ref dirty);
+            if (GUILayout.Button("Panel")) SwitchMode(p, SimMode.Panel, ref dirty);
+            GUILayout.EndHorizontal();
+
+            if (p.mode == SimMode.Panel)
+            {
+                GUILayout.Space(6);
+                GUILayout.Label("Panel");
+                int newCols = Mathf.RoundToInt(GUILayout.HorizontalSlider(p.nCol, 4f, 64f));
+                GUILayout.Label($"Columns: {newCols}");
+                if (newCols != p.nCol) { p.nCol = newCols; dirty = true; }
+
+                int newRows = Mathf.RoundToInt(GUILayout.HorizontalSlider(p.nLed, 4f, 64f));
+                GUILayout.Label($"Rows: {newRows}");
+                if (newRows != p.nLed) { p.nLed = newRows; dirty = true; }
+
+                float newWidth = GUILayout.HorizontalSlider(p.panelWidthMm, 20f, 300f);
+                GUILayout.Label($"Panel width: {newWidth:F0} mm");
+                if (!Mathf.Approximately(newWidth, p.panelWidthMm))
+                {
+                    p.panelWidthMm = newWidth;
+                    p.axisOffsetMm = Mathf.Clamp(p.axisOffsetMm, -newWidth * 0.5f, newWidth * 0.5f);
+                    dirty = true;
+                }
+
+                float newHeight = GUILayout.HorizontalSlider(p.panelHeightMm, 20f, 300f);
+                GUILayout.Label($"Panel height: {newHeight:F0} mm");
+                if (!Mathf.Approximately(newHeight, p.panelHeightMm)) { p.panelHeightMm = newHeight; dirty = true; }
+
+                float newAxis = GUILayout.HorizontalSlider(p.axisOffsetMm, -p.panelWidthMm * 0.5f, p.panelWidthMm * 0.5f);
+                GUILayout.Label($"Axis offset: {newAxis:F1} mm");
+                if (!Mathf.Approximately(newAxis, p.axisOffsetMm)) { p.axisOffsetMm = newAxis; dirty = true; }
+
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Center")) { p.axisOffsetMm = 0f; dirty = true; }
+                if (GUILayout.Button("Left edge")) { p.axisOffsetMm = -p.panelWidthMm * 0.5f; dirty = true; }
+                if (GUILayout.Button("Right edge")) { p.axisOffsetMm = p.panelWidthMm * 0.5f; dirty = true; }
+                GUILayout.EndHorizontal();
+
+                GUILayout.Label("Content");
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Cube")) { simulation.panelContent = PanelContentType.CubeWireframe; dirty = true; }
+                if (GUILayout.Button("Text")) { simulation.panelContent = PanelContentType.Text; dirty = true; }
+                GUILayout.EndHorizontal();
+                if (simulation.panelContent == PanelContentType.Text)
+                {
+                    simulation.panelText = GUILayout.TextField(simulation.panelText ?? "POV");
+                }
+
+                int newRes = Mathf.RoundToInt(GUILayout.HorizontalSlider(simulation.voxelResolution, 16f, 96f));
+                GUILayout.Label($"Voxel resolution: {newRes}");
+                if (newRes != simulation.voxelResolution) { simulation.voxelResolution = newRes; dirty = true; }
+
+                float newHalf = GUILayout.HorizontalSlider(simulation.cubeHalfSize, 0.2f, 0.95f);
+                GUILayout.Label($"Cube half size: {newHalf:F2}");
+                if (!Mathf.Approximately(newHalf, simulation.cubeHalfSize)) { simulation.cubeHalfSize = newHalf; dirty = true; }
+            }
+            else
+            {
+                GUILayout.Space(6);
+                GUILayout.Label("Strip");
+                int newLed = Mathf.RoundToInt(GUILayout.HorizontalSlider(p.nLed, 8f, 256f));
+                GUILayout.Label($"LEDs: {newLed}");
+                if (newLed != p.nLed) { p.nLed = newLed; dirty = true; }
+
+                float newRadius = GUILayout.HorizontalSlider(p.radiusMm, 20f, 500f);
+                GUILayout.Label($"Radius: {newRadius:F0} mm");
+                if (!Mathf.Approximately(newRadius, p.radiusMm)) { p.radiusMm = newRadius; dirty = true; }
+
+                float newHeight = GUILayout.HorizontalSlider(p.heightMm, 20f, 1000f);
+                GUILayout.Label($"Height: {newHeight:F0} mm");
+                if (!Mathf.Approximately(newHeight, p.heightMm)) { p.heightMm = newHeight; dirty = true; }
+
+                float newLedSize = GUILayout.HorizontalSlider(simulation.ledSize, 0.002f, 0.03f);
+                GUILayout.Label($"LED size: {newLedSize:F3} m");
+                if (!Mathf.Approximately(newLedSize, simulation.ledSize)) { simulation.ledSize = newLedSize; dirty = true; }
+
+                GUILayout.Label("Pattern");
+                GUILayout.BeginHorizontal();
+                if (GUILayout.Button("Text")) { simulation.pattern = TestPattern.Text; dirty = true; }
+                if (GUILayout.Button("Stripe")) { simulation.pattern = TestPattern.VerticalStripe; dirty = true; }
+                if (GUILayout.Button("Checker")) { simulation.pattern = TestPattern.Checkerboard; dirty = true; }
+                GUILayout.EndHorizontal();
+            }
+
+            GUILayout.Space(6);
             GUILayout.Label("Sampling");
-            int newTheta = Mathf.RoundToInt(GUILayout.HorizontalSlider(p.nTheta, 16f, 1024f));
-            GUILayout.Label($"Theta slices: {newTheta}");
-            if (newTheta != p.nTheta) { p.nTheta = newTheta; dirty = true; }
-
-            int newLed = Mathf.RoundToInt(GUILayout.HorizontalSlider(p.nLed, 8f, 256f));
-            GUILayout.Label($"LEDs: {newLed}");
-            if (newLed != p.nLed) { p.nLed = newLed; dirty = true; }
-
-            float newRadius = GUILayout.HorizontalSlider(p.radiusMm, 20f, 500f);
-            GUILayout.Label($"Radius: {newRadius:F0} mm");
-            if (!Mathf.Approximately(newRadius, p.radiusMm)) { p.radiusMm = newRadius; dirty = true; }
-
-            float newHeight = GUILayout.HorizontalSlider(p.heightMm, 20f, 1000f);
-            GUILayout.Label($"Height: {newHeight:F0} mm");
-            if (!Mathf.Approximately(newHeight, p.heightMm)) { p.heightMm = newHeight; dirty = true; }
+            int newThetaShared = Mathf.RoundToInt(GUILayout.HorizontalSlider(p.nTheta, 16f, 1024f));
+            GUILayout.Label($"Theta slices: {newThetaShared}");
+            if (newThetaShared != p.nTheta) { p.nTheta = newThetaShared; dirty = true; }
 
             int newZero = Mathf.RoundToInt(GUILayout.HorizontalSlider(p.zeroOffset, -p.nTheta, p.nTheta));
             GUILayout.Label($"Zero offset: {newZero}");
@@ -64,19 +144,12 @@ namespace POVLab
             int newDirection = positive ? 1 : -1;
             if (newDirection != p.direction) { p.direction = newDirection; dirty = true; }
 
-            float newLedSize = GUILayout.HorizontalSlider(simulation.ledSize, 0.002f, 0.03f);
-            GUILayout.Label($"LED size: {newLedSize:F3} m");
-            if (!Mathf.Approximately(newLedSize, simulation.ledSize)) { simulation.ledSize = newLedSize; dirty = true; }
+            float newPeriod = GUILayout.HorizontalSlider(p.periodHz, 1f, 120f);
+            GUILayout.Label($"Refresh: {newPeriod:F1} Hz");
+            p.periodHz = newPeriod;
 
             bool newRgb = GUILayout.Toggle(p.rgb, "RGB output (else mono)");
             if (newRgb != p.rgb) { p.rgb = newRgb; dirty = true; }
-
-            GUILayout.Label("Pattern");
-            GUILayout.BeginHorizontal();
-            if (GUILayout.Button("Text")) { simulation.pattern = TestPattern.Text; dirty = true; }
-            if (GUILayout.Button("Stripe")) { simulation.pattern = TestPattern.VerticalStripe; dirty = true; }
-            if (GUILayout.Button("Checker")) { simulation.pattern = TestPattern.Checkerboard; dirty = true; }
-            GUILayout.EndHorizontal();
 
             if (dirty) GUILayout.Label("Pending changes: click Rebuild.");
             if (GUILayout.Button("Rebuild"))
@@ -103,8 +176,10 @@ namespace POVLab
 
             GUILayout.Space(6);
             GUILayout.Label("Display");
-            simulation.showAccumulated = GUILayout.Toggle(simulation.showAccumulated, "Show accumulated cylinder");
-            simulation.showLiveColumn = GUILayout.Toggle(simulation.showLiveColumn, "Show live LED column");
+            string accumulatedLabel = p.mode == SimMode.Panel ? "Show accumulated volume" : "Show accumulated cylinder";
+            string liveLabel = p.mode == SimMode.Panel ? "Show live panel" : "Show live LED column";
+            simulation.showAccumulated = GUILayout.Toggle(simulation.showAccumulated, accumulatedLabel);
+            simulation.showLiveColumn = GUILayout.Toggle(simulation.showLiveColumn, liveLabel);
 
             GUILayout.Space(6);
             GUILayout.Label("Export");
@@ -124,6 +199,26 @@ namespace POVLab
 
             GUILayout.EndScrollView();
             GUILayout.EndArea();
+        }
+
+        private static void SwitchMode(SimParams p, SimMode mode, ref bool dirty)
+        {
+            if (p.mode == mode) return;
+            p.mode = mode;
+            if (mode == SimMode.Panel)
+            {
+                if (p.nCol < 4) p.nCol = 16;
+                if (p.nLed < 4) p.nLed = 16;
+                p.panelWidthMm = Mathf.Max(20f, p.panelWidthMm);
+                p.panelHeightMm = Mathf.Max(20f, p.panelHeightMm);
+                p.axisOffsetMm = Mathf.Clamp(p.axisOffsetMm, -p.panelWidthMm * 0.5f, p.panelWidthMm * 0.5f);
+            }
+            else
+            {
+                p.nCol = 1;
+                p.nLed = Mathf.Max(8, p.nLed);
+            }
+            dirty = true;
         }
     }
 }

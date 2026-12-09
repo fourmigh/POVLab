@@ -30,6 +30,9 @@ namespace POVLab.Editor
                 TestRgb();
                 TestExport();
                 TestSimulationBuild();
+                TestPanelGeometry();
+                TestPanelExport();
+                TestPanelSimulationBuild();
             }
             catch (Exception ex)
             {
@@ -79,6 +82,7 @@ namespace POVLab.Editor
         {
             return new SimParams
             {
+                mode = SimMode.Strip,
                 nTheta = nTheta,
                 nLed = nLed,
                 nCol = 1,
@@ -260,6 +264,127 @@ namespace POVLab.Editor
             {
                 UnityEngine.Object.DestroyImmediate(go);
                 if (tex != null) UnityEngine.Object.DestroyImmediate(tex);
+            }
+        }
+
+        private static void TestPanelGeometry()
+        {
+            var p = new SimParams
+            {
+                mode = SimMode.Panel,
+                nTheta = 8,
+                nCol = 4,
+                nLed = 4,
+                panelWidthMm = 100f,
+                panelHeightMm = 100f,
+                axisOffsetMm = 0f
+            };
+            var g = PanelGeometry.From(p);
+            Check(Mathf.Approximately(g.ColumnX(0), -37.5f), $"panel column 0 x: {g.ColumnX(0)}");
+
+            g.Column(0, out float r0, out float s0);
+            Check(Mathf.Approximately(r0, 37.5f), $"centre axis column 0 radius: {r0}");
+            Check(Mathf.Approximately(s0, Mathf.PI), $"centre axis column 0 side: {s0}");
+
+            g.Column(2, out float r2, out float s2);
+            Check(Mathf.Approximately(r2, 12.5f), $"centre axis column 2 radius: {r2}");
+            Check(Mathf.Approximately(s2, 0f), $"centre axis column 2 side: {s2}");
+
+            p.axisOffsetMm = -50f;
+            g = PanelGeometry.From(p);
+            g.Column(0, out float er0, out float es0);
+            Check(Mathf.Approximately(er0, 12.5f), $"edge axis column 0 radius: {er0}");
+            Check(Mathf.Approximately(es0, 0f), $"edge axis column 0 side: {es0}");
+
+            g.Column(3, out float er3, out float es3);
+            Check(Mathf.Approximately(er3, 87.5f), $"edge axis column 3 radius: {er3}");
+            Check(Mathf.Approximately(es3, 0f), $"edge axis column 3 side: {es3}");
+            Check(Mathf.Approximately(g.RmaxMm, 100f), $"edge axis Rmax: {g.RmaxMm}");
+        }
+
+        private static void TestPanelExport()
+        {
+            var p = new SimParams
+            {
+                mode = SimMode.Panel,
+                nTheta = 8,
+                nCol = 4,
+                nLed = 4,
+                panelWidthMm = 100f,
+                panelHeightMm = 100f,
+                axisOffsetMm = 0f,
+                zeroOffset = 0,
+                direction = 1,
+                rgb = false,
+                bitsPerChannel = 8
+            };
+            var g = PanelGeometry.From(p);
+            var vol = new VoxelVolume(8);
+            var white = new Color32(255, 255, 255, 255);
+            for (int z = 0; z < vol.resolution; z++)
+            {
+                for (int y = 0; y < vol.resolution; y++)
+                {
+                    for (int x = 0; x < vol.resolution; x++)
+                    {
+                        vol.Set(x, y, z, white);
+                    }
+                }
+            }
+
+            int payloadSize;
+            byte[] payload = PanelMapper.BuildLookup(p, g, vol, out payloadSize);
+            Check(payloadSize == 8 * 4 * 4, $"panel payload size: expected 128, got {payloadSize}");
+            for (int i = 0; i < payloadSize; i++)
+            {
+                if (payload[i] != 255) { Check(false, $"panel payload byte {i} expected 255, got {payload[i]}"); break; }
+            }
+
+            byte[] file = LookupExporter.BuildFile(p, payload, true);
+            Check(file.Length == LookupExporter.HeaderSize + payloadSize, $"panel export size: expected {LookupExporter.HeaderSize + payloadSize}, got {file.Length}");
+            Check(BitConverter.ToUInt16(file, 12) == 8, "panel export n_slice");
+            Check(BitConverter.ToUInt16(file, 14) == 4, "panel export n_col");
+            Check(BitConverter.ToUInt16(file, 16) == 4, "panel export n_led");
+            Check(BitConverter.ToUInt32(file, 24) == (uint)payloadSize, "panel export payload_size");
+            Check(BitConverter.ToUInt32(file, 28) == Crc32.Compute(payload), "panel export CRC32");
+
+            string path = Environment.GetEnvironmentVariable("POV_PANEL_EXPORT_PATH");
+            if (string.IsNullOrWhiteSpace(path))
+            {
+                path = Path.Combine(Application.persistentDataPath, "pov_panel_validation.bin");
+            }
+            LookupExporter.WriteFile(path, p, payload, true);
+            Debug.Log("POV panel export written to: " + Path.GetFullPath(path));
+        }
+
+        private static void TestPanelSimulationBuild()
+        {
+            var go = new GameObject("POVPanelValidation");
+            try
+            {
+                var sim = go.AddComponent<POVSimulation>();
+                sim.sim = new SimParams
+                {
+                    mode = SimMode.Panel,
+                    nTheta = 8,
+                    nCol = 4,
+                    nLed = 4,
+                    panelWidthMm = 100f,
+                    panelHeightMm = 100f,
+                    axisOffsetMm = 0f
+                };
+                sim.panelContent = PanelContentType.CubeWireframe;
+                sim.voxelResolution = 16;
+                sim.configureCamera = false;
+                sim.Rebuild();
+
+                Check(sim.transform.childCount >= 2, $"panel simulation children: expected >= 2, got {sim.transform.childCount}");
+                var renderers = go.GetComponentsInChildren<MeshRenderer>();
+                Check(renderers.Length >= 1, $"panel simulation renderers: expected >= 1, got {renderers.Length}");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(go);
             }
         }
     }
