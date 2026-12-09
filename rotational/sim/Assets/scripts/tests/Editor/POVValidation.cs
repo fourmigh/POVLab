@@ -33,6 +33,7 @@ namespace POVLab.Editor
                 TestPanelGeometry();
                 TestPanelExport();
                 TestPanelSimulationBuild();
+                TestLocalization();
             }
             catch (Exception ex)
             {
@@ -386,6 +387,17 @@ namespace POVLab.Editor
             {
                 UnityEngine.Object.DestroyImmediate(go);
             }
+        }
+
+        private static void TestLocalization()
+        {
+            Localization.Initialize();
+            Check(Localization.Languages.Count >= 2, $"localization languages: expected >= 2, got {Localization.Languages.Count}");
+            Check(Localization.SetLanguage("zh-CN"), "localization: cannot select zh-CN");
+            Check(Localization.Get("ui.title") != "ui.title", "localization: ui.title missing in zh-CN");
+            Check(Localization.Get("ui.title").Contains("控制面板"), $"localization: zh-CN ui.title = {Localization.Get("ui.title")}");
+            Check(Localization.SetLanguage("en-US"), "localization: cannot select en-US");
+            Check(Localization.Get("ui.title") == "POVLab Control Panel", $"localization: en-US ui.title = {Localization.Get("ui.title")}");
         }
     }
 }

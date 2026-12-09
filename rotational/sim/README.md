@@ -47,6 +47,9 @@ rotational/sim/
 ## 已实现（v0）
 
 - `Assets/scripts/params/SimParams.cs` — 参数定义
+- `Assets/scripts/i18n/Localization.cs` — 外部 JSON 多语言
+- `Assets/StreamingAssets/i18n/en-US.json` / `zh-CN.json` — 语言文件
+- `Assets/Resources/Fonts/NotoSansSC-Regular.otf` — 中文界面字体（OFL）
 - `Assets/scripts/mapping/CylindricalMapper.cs` — 单列/圆柱面映射
 - `Assets/scripts/mapping/PanelGeometry.cs` — 面板几何 / 中心轴 / 边缘轴
 - `Assets/scripts/mapping/PanelMapper.cs` — 2D 面板 → 3D 体素映射
@@ -132,6 +135,36 @@ python tools/verify_lookup.py $env:POV_EXPORT_PATH --dump
 ```
 
 > 构建需要 Tuanjie 编辑器 + 有效 License；构建出的 exe 运行时不需要编辑器。
+
+## 多语言（i18n）
+
+界面文字不在代码里，全部来自：
+
+```text
+Assets/StreamingAssets/i18n/en-US.json
+Assets/StreamingAssets/i18n/zh-CN.json
+```
+
+构建后对应：
+
+```text
+Builds/Windows/POVLab_Data/StreamingAssets/i18n/*.json
+```
+
+- 控制面板顶部 `Language` 自动扫描 `*.json`，显示 `languageName`；
+- 选择后立即生效，`PlayerPrefs` 记住上次选择；
+- 缺 key 时回退到 `en-US`，再回退到 key 本身；
+- 新增语言：复制 `en-US.json`，翻译 `value`，保存为 `ja-JP.json` 等，点 `Reload` 即可，不需要改代码；
+- 构建后也可以直接编辑 `POVLab_Data/StreamingAssets/i18n/*.json`，点 `Reload`。
+
+中文字体：
+
+```text
+Assets/Resources/Fonts/NotoSansSC-Regular.otf
+Assets/Resources/Fonts/OFL.txt
+```
+
+优先加载内置 Noto Sans SC；失败时回退到系统字体（Microsoft YaHei / SimHei 等）。
 
 ## POV 累积
 
