@@ -195,7 +195,9 @@ namespace POVLab
         {
             Camera cam = Camera.main;
             if (cam == null) return;
-            float distance = Mathf.Max(sim.RadiusMeters * 3f, 0.3f);
+            cam.nearClipPlane = 0.01f;
+            cam.farClipPlane = 10f;
+            float distance = Mathf.Max(sim.RadiusMeters * 4f, 0.5f);
             cam.transform.position = new Vector3(0f, 0f, distance);
             cam.transform.LookAt(Vector3.zero);
             cam.clearFlags = CameraClearFlags.SolidColor;
